@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiny Time</title>
+  <style>
+:root {
+  --bg: #f5f2eb;
+  --bg-accent: #efe7db;
+  --card: #fffdf8;
+  --line: #d8ccb9;
+  --text: #23201b;
+  --muted: #6d655a;
+  --primary: #215742;
+  --primary-hover: #2c6d53;
+  --danger: #8f2d1f;
+  --shadow: 0 12px 30px rgba(52, 40, 26, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  font-family: "Avenir Next", "Gill Sans", "Trebuchet MS", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at top right, #f0dcc6 0%, rgba(240, 220, 198, 0) 44%),
+    linear-gradient(165deg, var(--bg) 0%, var(--bg-accent) 100%);
+}
+
+h1,
+h2 {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+}
+
+h2 {
+  font-size: 1.28rem;
+}
+
+.subhead {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.app-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.live-clock {
+  color: var(--muted);
+  font-size: 0.96rem;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, white 30%);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 1rem;
+}
+
+.timer-card {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.timer-status {
+  margin: 0.4rem 0 0;
+  font-weight: 700;
+}
+
+.timer-project,
+.timer-elapsed {
+  margin: 0;
+}
+
+.timer-elapsed {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.7rem, 5vw, 2.2rem);
+  color: var(--primary);
+}
+
+.timer-actions {
+  margin-top: 0.45rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.project-form {
+  margin: 0.85rem 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input,
+select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.52rem 0.62rem;
+  color: inherit;
+  background: white;
+}
+
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 0.56rem 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--primary);
+  color: white;
+  transition: background 140ms ease;
+}
+
+button:hover {
+  background: var(--primary-hover);
+}
+
+button.secondary {
+  background: #dfd6c8;
+  color: #2f2a23;
+}
+
+button.secondary:hover {
+  background: #d0c6b7;
+}
+
+button.danger {
+  background: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.project-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-accent) 42%, white 58%);
+}
+
+.project-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.project-name {
+  flex: 1;
+}
+
+.chart-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.65rem;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.week-label {
+  min-width: 148px;
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+#weeklyChart {
+  width: 100%;
+  max-height: 320px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff 0%, #f7f3ec 100%);
+  border: 1px solid var(--line);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  margin-top: 0.75rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 0.7rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.52rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+th {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+td.total-col,
+th.total-col {
+  font-weight: 700;
+}
+
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 0;
+}
+
+dialog::backdrop {
+  background: rgba(30, 21, 14, 0.35);
+}
+
+.picker-form {
+  padding: 1rem;
+  min-width: min(380px, calc(100vw - 2rem));
+  display: grid;
+  gap: 0.55rem;
+}
+
+menu {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.48rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+@media (max-width: 960px) {
+  .layout-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="app-header">
+      <div>
+        <h1>Tiny Time</h1>
+        <p class="subhead">Minimal local-first timekeeping</p>
+      </div>
+      <div class="live-clock" id="liveClock" aria-live="polite"></div>
+    </header>
+
+    <section class="card timer-card" aria-labelledby="timerTitle">
+      <h2 id="timerTitle">Timer</h2>
+      <p class="timer-status" id="timerStatus">Stopped</p>
+      <p class="timer-project" id="timerProject">No active project</p>
+      <p class="timer-elapsed" id="timerElapsed">00:00:00</p>
+      <div class="timer-actions">
+        <button id="startTimerBtn" type="button">Start Timer</button>
+        <button id="stopTimerBtn" type="button" class="secondary">Stop Timer</button>
+      </div>
+    </section>
+
+    <section class="layout-grid">
+      <section class="card" aria-labelledby="projectsTitle">
+        <h2 id="projectsTitle">Projects</h2>
+        <form id="projectForm" class="project-form" autocomplete="off">
+          <label for="projectName" class="sr-only">Project name</label>
+          <input id="projectName" name="projectName" type="text" maxlength="48" placeholder="Add project name" required />
+          <button type="submit">Add</button>
+        </form>
+        <ul id="projectList" class="project-list" aria-live="polite"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="chartTitle">
+        <div class="chart-heading">
+          <h2 id="chartTitle">Weekly By Project</h2>
+          <div class="week-nav">
+            <button id="prevWeekBtn" type="button" class="secondary">Previous</button>
+            <span id="weekLabel" class="week-label"></span>
+            <button id="nextWeekBtn" type="button" class="secondary">Next</button>
+          </div>
+        </div>
+        <canvas id="weeklyChart" width="680" height="320" aria-label="Weekly time chart" role="img"></canvas>
+        <div id="chartLegend" class="chart-legend"></div>
+      </section>
+    </section>
+
+    <section class="card" aria-labelledby="dailyTitle">
+      <h2 id="dailyTitle">Daily Time Report (Last 14 Days)</h2>
+      <div class="table-wrap">
+        <table id="dailyTable">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="projectPicker">
+    <form method="dialog" id="projectPickerForm" class="picker-form">
+      <h2>Start Timer</h2>
+      <label for="projectSelect">Project</label>
+      <select id="projectSelect" required></select>
+      <menu>
+        <button value="cancel" type="submit" class="secondary">Cancel</button>
+        <button value="start" type="submit">Start</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script>
+const STORAGE_KEY = "tiny-time.v1";
+const DAILY_REPORT_DAYS = 14;
+
+const FALLBACK_COLORS = [
+  "#2E5E4D",
+  "#8B5A3C",
+  "#33658A",
+  "#B05A4A",
+  "#667A3E",
+  "#6B4E71",
+  "#C18C2D",
+  "#4E7689"
+];
+
+const state = {
+  projects: [],
+  entries: [],
+  activeSession: null,
+  weekOffset: 0
+};
+
+const els = {
+  liveClock: document.getElementById("liveClock"),
+  timerStatus: document.getElementById("timerStatus"),
+  timerProject: document.getElementById("timerProject"),
+  timerElapsed: document.getElementById("timerElapsed"),
+  startTimerBtn: document.getElementById("startTimerBtn"),
+  stopTimerBtn: document.getElementById("stopTimerBtn"),
+  projectForm: document.getElementById("projectForm"),
+  projectName: document.getElementById("projectName"),
+  projectList: document.getElementById("projectList"),
+  dailyTable: document.getElementById("dailyTable"),
+  dailyHead: document.querySelector("#dailyTable thead"),
+  dailyBody: document.querySelector("#dailyTable tbody"),
+  weeklyChart: document.getElementById("weeklyChart"),
+  chartLegend: document.getElementById("chartLegend"),
+  weekLabel: document.getElementById("weekLabel"),
+  prevWeekBtn: document.getElementById("prevWeekBtn"),
+  nextWeekBtn: document.getElementById("nextWeekBtn"),
+  projectPicker: document.getElementById("projectPicker"),
+  projectPickerForm: document.getElementById("projectPickerForm"),
+  projectSelect: document.getElementById("projectSelect")
+};
+
+const formatDate = (date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+const parseDateKey = (key) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, 0);
+};
+
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+const formatDuration = (ms) => {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+};
+
+const formatHours = (ms) => {
+  const hours = ms / 36e5;
+  if (hours >= 10) {
+    return `${hours.toFixed(1)}h`;
+  }
+  return `${hours.toFixed(2)}h`;
+};
+
+const uid = () => {
+  const random = crypto.getRandomValues(new Uint32Array(2));
+  return `${Date.now().toString(36)}-${random[0].toString(36)}${random[1].toString(36)}`;
+};
+
+const readState = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return;
+    }
+    const parsed = JSON.parse(raw);
+    state.projects = Array.isArray(parsed.projects) ? parsed.projects : [];
+    state.entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+    state.activeSession = parsed.activeSession && parsed.activeSession.projectId ? parsed.activeSession : null;
+  } catch {
+    state.projects = [];
+    state.entries = [];
+    state.activeSession = null;
+  }
+};
+
+const writeState = () => {
+  const payload = {
+    projects: state.projects,
+    entries: state.entries,
+    activeSession: state.activeSession
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+};
+
+const getProject = (projectId) => state.projects.find((project) => project.id === projectId) || null;
+
+const pickProjectColor = () => {
+  const used = new Set(state.projects.map((p) => p.color));
+  const available = FALLBACK_COLORS.find((c) => !used.has(c));
+  if (available) {
+    return available;
+  }
+  return `hsl(${Math.floor(Math.random() * 360)} 45% 42%)`;
+};
+
+const addProject = (name) => {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return;
+  }
+  const exists = state.projects.some((p) => p.name.toLowerCase() === trimmed.toLowerCase());
+  if (exists) {
+    alert("Project name already exists.");
+    return;
+  }
+  state.projects.push({
+    id: uid(),
+    name: trimmed,
+    color: pickProjectColor(),
+    createdAt: new Date().toISOString()
+  });
+  writeState();
+  renderAll();
+};
+
+const removeProject = (projectId) => {
+  const project = getProject(projectId);
+  if (!project) {
+    return;
+  }
+  const hasActive = state.activeSession && state.activeSession.projectId === projectId;
+  if (hasActive) {
+    alert("Stop the active timer before removing this project.");
+    return;
+  }
+  const usageCount = state.entries.filter((entry) => entry.projectId === projectId).length;
+  const message = usageCount > 0
+    ? `Remove project '${project.name}' and its ${usageCount} time entries?`
+    : `Remove project '${project.name}'?`;
+  if (!confirm(message)) {
+    return;
+  }
+  state.projects = state.projects.filter((p) => p.id !== projectId);
+  state.entries = state.entries.filter((entry) => entry.projectId !== projectId);
+  writeState();
+  renderAll();
+};
+
+const openStartDialog = () => {
+  if (state.projects.length === 0) {
+    alert("Create a project first.");
+    return;
+  }
+  els.projectSelect.innerHTML = "";
+  state.projects.forEach((project) => {
+    const option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.name;
+    els.projectSelect.appendChild(option);
+  });
+  if (state.activeSession) {
+    els.projectSelect.value = state.activeSession.projectId;
+  }
+  els.projectPicker.showModal();
+};
+
+const startTimer = (projectId) => {
+  if (!getProject(projectId)) {
+    return;
+  }
+  if (state.activeSession) {
+    stopTimer();
+  }
+  state.activeSession = {
+    projectId,
+    start: Date.now()
+  };
+  writeState();
+  renderAll();
+};
+
+const stopTimer = () => {
+  if (!state.activeSession) {
+    return;
+  }
+  const now = Date.now();
+  if (now > state.activeSession.start) {
+    state.entries.push({
+      id: uid(),
+      projectId: state.activeSession.projectId,
+      start: state.activeSession.start,
+      end: now
+    });
+  }
+  state.activeSession = null;
+  writeState();
+  renderAll();
+};
+
+const sessionsWithActive = () => {
+  const sessions = state.entries.map((entry) => ({ ...entry }));
+  if (state.activeSession) {
+    sessions.push({
+      id: "active",
+      projectId: state.activeSession.projectId,
+      start: state.activeSession.start,
+      end: Date.now()
+    });
+  }
+  return sessions;
+};
+
+const splitSessionByDay = (session) => {
+  const chunks = [];
+  let cursor = session.start;
+  while (cursor < session.end) {
+    const start = new Date(cursor);
+    const dayEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1).getTime();
+    const end = Math.min(dayEnd, session.end);
+    chunks.push({
+      day: formatDate(start),
+      projectId: session.projectId,
+      duration: end - cursor
+    });
+    cursor = end;
+  }
+  return chunks;
+};
+
+const buildDayProjectMap = () => {
+  const map = new Map();
+  sessionsWithActive().forEach((session) => {
+    splitSessionByDay(session).forEach((chunk) => {
+      if (!map.has(chunk.day)) {
+        map.set(chunk.day, new Map());
+      }
+      const perProject = map.get(chunk.day);
+      perProject.set(chunk.projectId, (perProject.get(chunk.projectId) || 0) + chunk.duration);
+    });
+  });
+  return map;
+};
+
+const renderProjects = () => {
+  els.projectList.innerHTML = "";
+  if (state.projects.length === 0) {
+    const row = document.createElement("li");
+    row.textContent = "No projects yet.";
+    row.style.color = "var(--muted)";
+    els.projectList.appendChild(row);
+    return;
+  }
+
+  state.projects
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((project) => {
+      const li = document.createElement("li");
+      li.className = "project-row";
+
+      const dot = document.createElement("span");
+      dot.className = "project-dot";
+      dot.style.backgroundColor = project.color;
+
+      const name = document.createElement("span");
+      name.className = "project-name";
+      name.textContent = project.name;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary";
+      btn.textContent = "Remove";
+      btn.addEventListener("click", () => removeProject(project.id));
+
+      li.append(dot, name, btn);
+      els.projectList.appendChild(li);
+    });
+};
+
+const renderTimer = () => {
+  const session = state.activeSession;
+  const hasActive = Boolean(session);
+  els.startTimerBtn.disabled = false;
+  els.stopTimerBtn.disabled = !hasActive;
+
+  if (!hasActive) {
+    els.timerStatus.textContent = "Stopped";
+    els.timerProject.textContent = "No active project";
+    els.timerElapsed.textContent = "00:00:00";
+    return;
+  }
+
+  const project = getProject(session.projectId);
+  const elapsed = Date.now() - session.start;
+  els.timerStatus.textContent = "Running";
+  els.timerProject.textContent = `Project: ${project ? project.name : "Unknown"}`;
+  els.timerElapsed.textContent = formatDuration(elapsed);
+};
+
+const dayRange = (endDate, days) => {
+  const list = [];
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(endDate);
+    d.setDate(d.getDate() - i);
+    list.push(formatDate(d));
+  }
+  return list;
+};
+
+const renderDailyTable = () => {
+  const dayMap = buildDayProjectMap();
+  const sortedProjects = state.projects.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const days = dayRange(startOfDay(new Date()), DAILY_REPORT_DAYS);
+
+  const headerCells = ["Date", ...sortedProjects.map((p) => p.name), "Total"];
+  els.dailyHead.innerHTML = `<tr>${headerCells
+    .map((label, index) => `<th class="${index === headerCells.length - 1 ? "total-col" : ""}">${label}</th>`)
+    .join("")}</tr>`;
+
+  const rows = days
+    .map((dayKey) => {
+      const perProject = dayMap.get(dayKey) || new Map();
+      const dateLabel = parseDateKey(dayKey).toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric"
+      });
+
+      let total = 0;
+      const projectCells = sortedProjects.map((project) => {
+        const duration = perProject.get(project.id) || 0;
+        total += duration;
+        return `<td>${duration > 0 ? formatHours(duration) : "-"}</td>`;
+      });
+
+      return `<tr><td>${dateLabel}</td>${projectCells.join("")}<td class="total-col">${total > 0 ? formatHours(total) : "-"}</td></tr>`;
+    })
+    .join("");
+
+  els.dailyBody.innerHTML = rows;
+};
+
+const getWeekBounds = (offset = 0) => {
+  const today = startOfDay(new Date());
+  const dayOfWeek = (today.getDay() + 6) % 7; // Monday = 0
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - dayOfWeek + offset * 7);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return { monday, sunday };
+};
+
+const renderWeeklyChart = () => {
+  const canvas = els.weeklyChart;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return;
+  }
+
+  const { monday, sunday } = getWeekBounds(state.weekOffset);
+  els.weekLabel.textContent = `${monday.toLocaleDateString(undefined, { month: "short", day: "numeric" })} - ${sunday.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+
+  const days = [];
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    days.push(d);
+  }
+
+  const dayMap = buildDayProjectMap();
+  const sortedProjects = state.projects.slice().sort((a, b) => a.name.localeCompare(b.name));
+
+  const valuesByDay = days.map((day) => {
+    const key = formatDate(day);
+    const perProject = dayMap.get(key) || new Map();
+    const values = sortedProjects.map((project) => perProject.get(project.id) || 0);
+    const total = values.reduce((sum, ms) => sum + ms, 0);
+    return { key, values, total };
+  });
+
+  const maxDailyTotal = Math.max(1, ...valuesByDay.map((d) => d.total));
+
+  const dpr = window.devicePixelRatio || 1;
+  const cssWidth = canvas.clientWidth;
+  const cssHeight = canvas.clientHeight;
+  canvas.width = Math.floor(cssWidth * dpr);
+  canvas.height = Math.floor(cssHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.clearRect(0, 0, cssWidth, cssHeight);
+  ctx.fillStyle = "#fffdf8";
+  ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+  const padding = { top: 14, right: 18, bottom: 36, left: 42 };
+  const chartWidth = cssWidth - padding.left - padding.right;
+  const chartHeight = cssHeight - padding.top - padding.bottom;
+  const barGroupWidth = chartWidth / days.length;
+  const barWidth = barGroupWidth * 0.68;
+
+  ctx.strokeStyle = "#d8ccb9";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i += 1) {
+    const y = padding.top + (chartHeight / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(padding.left + chartWidth, y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#6d655a";
+  ctx.font = '12px "Avenir Next", "Gill Sans", sans-serif';
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i <= 4; i += 1) {
+    const ratio = 1 - i / 4;
+    const value = maxDailyTotal * ratio;
+    const y = padding.top + (chartHeight / 4) * i;
+    ctx.fillText(formatHours(value), padding.left - 6, y);
+  }
+
+  days.forEach((day, dayIndex) => {
+    const barX = padding.left + dayIndex * barGroupWidth + (barGroupWidth - barWidth) / 2;
+    let yCursor = padding.top + chartHeight;
+    const { values } = valuesByDay[dayIndex];
+
+    values.forEach((duration, projIndex) => {
+      if (duration <= 0) {
+        return;
+      }
+      const h = (duration / maxDailyTotal) * chartHeight;
+      yCursor -= h;
+      ctx.fillStyle = sortedProjects[projIndex].color;
+      ctx.fillRect(barX, yCursor, barWidth, h);
+    });
+
+    ctx.fillStyle = "#4e473e";
+    ctx.font = '12px "Avenir Next", "Gill Sans", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText(day.toLocaleDateString(undefined, { weekday: "short" }), barX + barWidth / 2, padding.top + chartHeight + 8);
+  });
+
+  els.chartLegend.innerHTML = sortedProjects
+    .map(
+      (project) =>
+        `<span class="legend-item"><span class="project-dot" style="background:${project.color}"></span>${project.name}</span>`
+    )
+    .join("");
+
+  if (sortedProjects.length === 0) {
+    els.chartLegend.textContent = "Add projects to view weekly totals.";
+  }
+};
+
+const renderClock = () => {
+  const now = new Date();
+  els.liveClock.textContent = now.toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+};
+
+const renderAll = () => {
+  renderProjects();
+  renderTimer();
+  renderDailyTable();
+  renderWeeklyChart();
+};
+
+const bindEvents = () => {
+  els.projectForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    addProject(els.projectName.value);
+    els.projectForm.reset();
+    els.projectName.focus();
+  });
+
+  els.startTimerBtn.addEventListener("click", () => {
+    openStartDialog();
+  });
+
+  els.stopTimerBtn.addEventListener("click", () => {
+    stopTimer();
+  });
+
+  els.projectPickerForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const submitter = event.submitter;
+    if (!submitter || submitter.value !== "start") {
+      els.projectPicker.close();
+      return;
+    }
+    const projectId = els.projectSelect.value;
+    els.projectPicker.close();
+    startTimer(projectId);
+  });
+
+  els.prevWeekBtn.addEventListener("click", () => {
+    state.weekOffset -= 1;
+    renderWeeklyChart();
+  });
+
+  els.nextWeekBtn.addEventListener("click", () => {
+    if (state.weekOffset < 0) {
+      state.weekOffset += 1;
+      renderWeeklyChart();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    renderWeeklyChart();
+  });
+};
+
+const init = () => {
+  readState();
+  bindEvents();
+  renderAll();
+  renderClock();
+
+  setInterval(() => {
+    renderClock();
+    if (state.activeSession) {
+      renderTimer();
+      renderDailyTable();
+      renderWeeklyChart();
+    }
+  }, 1000);
+};
+
+init();
+  </script>
+</body>
+</html>
