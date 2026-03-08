@@ -6,76 +6,347 @@
     <title>Tiny Time</title>
     <style>
       :root {
-        --bg: #f4f6f5;
-        --panel: #ffffff;
-        --text: #1f2a2a;
-        --muted: #5f6d6d;
-        --accent: #0b7a75;
-        --accent-soft: #e2f2f1;
-        --danger: #a13b2f;
-        --border: #d8dfde;
+        --bg: #e0e5ec;
+        --surface: #e0e5ec;
+        --text: #3d4852;
+        --muted: #6b7280;
+        --accent: #6c63ff;
+        --accent-light: #8b84ff;
+        --accent-secondary: #38b2ac;
+        --danger: #b35a6b;
+        --shadow-light: rgba(255, 255, 255, 0.58);
+        --shadow-dark: rgba(163, 177, 198, 0.72);
+        --shadow-dark-soft: rgba(163, 177, 198, 0.56);
+        --font-display: "Avenir Next Condensed", "Trebuchet MS", "Gill Sans", sans-serif;
+        --font-body: "Avenir Next", "Segoe UI Variable Text", "Trebuchet MS", sans-serif;
+        --radius-card: 32px;
+        --radius-base: 16px;
+        --radius-small: 12px;
+        --shadow-extruded: 9px 9px 16px var(--shadow-dark-soft), -9px -9px 16px var(--shadow-light);
+        --shadow-extruded-hover: 12px 12px 20px var(--shadow-dark), -12px -12px 20px rgba(255, 255, 255, 0.62);
+        --shadow-small: 5px 5px 10px var(--shadow-dark-soft), -5px -5px 10px rgba(255, 255, 255, 0.52);
+        --shadow-inset: inset 6px 6px 10px var(--shadow-dark-soft), inset -6px -6px 10px rgba(255, 255, 255, 0.5);
+        --shadow-inset-deep: inset 10px 10px 20px var(--shadow-dark), inset -10px -10px 20px rgba(255, 255, 255, 0.62);
+        --shadow-inset-small: inset 3px 3px 6px var(--shadow-dark-soft), inset -3px -3px 6px rgba(255, 255, 255, 0.5);
       }
 
       * {
         box-sizing: border-box;
       }
 
+      html {
+        scroll-behavior: smooth;
+      }
+
       html,
       body {
         margin: 0;
         padding: 0;
-        height: 100%;
-        font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+        min-height: 100%;
+        font-family: var(--font-body);
         color: var(--text);
-        background: radial-gradient(circle at top right, #e8f1f0, var(--bg));
+        background: var(--bg);
       }
 
       body {
-        display: grid;
-        place-items: center;
-        padding: 0.8rem;
+        padding: 1rem;
       }
 
       .app {
-        width: min(980px, 100%);
-        height: min(700px, calc(100vh - 1.6rem));
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 14px;
+        position: relative;
+        width: min(1180px, 100%);
+        min-height: calc(100vh - 2rem);
+        margin: 0 auto;
+        padding: 1.25rem;
+        background: var(--surface);
+        border-radius: 36px;
         display: grid;
-        grid-template-rows: auto auto 1fr;
-        gap: 0.8rem;
-        padding: 0.9rem;
-        box-shadow: 0 10px 24px rgba(12, 39, 37, 0.08);
+        grid-template-rows: auto auto auto 1fr;
+        gap: 1rem;
+        box-shadow: 18px 18px 38px rgba(163, 177, 198, 0.42), -18px -18px 38px rgba(255, 255, 255, 0.55);
         overflow: hidden;
       }
 
-      .header {
+      .ambient-ring {
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+        opacity: 0.85;
+        animation: float 3s ease-in-out infinite;
+      }
+
+      .ambient-ring::before,
+      .ambient-ring::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+      }
+
+      .ambient-ring::before {
+        box-shadow: var(--shadow-extruded);
+      }
+
+      .ambient-ring::after {
+        inset: 16%;
+        box-shadow: var(--shadow-inset);
+      }
+
+      .ring-a {
+        width: 180px;
+        height: 180px;
+        top: -42px;
+        right: 34px;
+      }
+
+      .ring-b {
+        width: 120px;
+        height: 120px;
+        bottom: 42px;
+        left: -24px;
+        animation-delay: 1.2s;
+      }
+
+      .hero {
+        position: relative;
+        z-index: 1;
         display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 0.8rem;
-        align-items: center;
+        grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+        gap: 1rem;
+      }
+
+      .hero-copy,
+      .hero-summary,
+      .overview-card,
+      .controls-shell,
+      .workspace,
+      .modal-card {
+        background: var(--surface);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-extruded);
+      }
+
+      .hero-copy {
+        padding: 1.7rem 1.8rem;
+        display: grid;
+        gap: 0.85rem;
+        align-content: start;
+        min-height: 220px;
+      }
+
+      .eyebrow {
+        width: fit-content;
+        min-height: 44px;
+        padding: 0.75rem 1rem;
+        border-radius: 999px;
+        box-shadow: var(--shadow-small);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
       }
 
       .title {
-        font-size: 1.25rem;
-        font-weight: 650;
-        letter-spacing: 0.01em;
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(2.4rem, 5vw, 4.8rem);
+        line-height: 0.95;
+        letter-spacing: -0.04em;
+        font-weight: 800;
       }
 
+      .hero-copy p,
       .status {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.6;
+      }
+
+      .status strong,
+      .summary-value,
+      .overview-value,
+      .focus-line strong {
+        color: var(--text);
+      }
+
+      .hero-summary {
+        padding: 1.35rem;
+        display: grid;
+        grid-template-rows: 1fr auto;
+        gap: 1rem;
+        min-height: 220px;
+      }
+
+      .hero-visual {
+        min-height: 0;
+        border-radius: 28px;
+        box-shadow: var(--shadow-inset-deep);
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .hero-visual::before,
+      .hero-visual::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+      }
+
+      .hero-visual::before {
+        width: 190px;
+        height: 190px;
+        box-shadow: var(--shadow-extruded);
+        animation: float 3.6s ease-in-out infinite;
+      }
+
+      .hero-visual::after {
+        width: 120px;
+        height: 120px;
+        box-shadow: var(--shadow-inset);
+      }
+
+      .visual-core {
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        background: linear-gradient(145deg, var(--accent-light), var(--accent));
+        box-shadow: inset 6px 6px 14px rgba(93, 84, 219, 0.28), inset -6px -6px 14px rgba(255, 255, 255, 0.24),
+          10px 10px 18px rgba(163, 177, 198, 0.36), -8px -8px 18px rgba(255, 255, 255, 0.45);
+        position: relative;
+        z-index: 1;
+      }
+
+      .visual-core::after {
+        content: "";
+        position: absolute;
+        inset: 22px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.34);
+      }
+
+      .summary-grid {
+        display: grid;
+        gap: 0.8rem;
+        grid-template-columns: 1.25fr 1fr 1fr;
+      }
+
+      .summary-card {
+        min-height: 92px;
+        padding: 1rem 1.1rem;
+        border-radius: 22px;
+        box-shadow: var(--shadow-small);
+        display: grid;
+        align-content: center;
+        gap: 0.28rem;
+      }
+
+      .summary-card.primary {
+        background: linear-gradient(145deg, rgba(108, 99, 255, 0.9), rgba(139, 132, 255, 0.88));
+        color: #eef1ff;
+        box-shadow: inset 4px 4px 12px rgba(93, 84, 219, 0.24), inset -4px -4px 12px rgba(255, 255, 255, 0.12),
+          10px 10px 18px rgba(163, 177, 198, 0.4), -10px -10px 18px rgba(255, 255, 255, 0.44);
+      }
+
+      .summary-card.primary .summary-label,
+      .summary-card.primary .summary-note,
+      .summary-card.primary .summary-value {
+        color: inherit;
+      }
+
+      .summary-label,
+      .overview-label,
+      .chart-title {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .summary-value,
+      .overview-value {
+        font-family: var(--font-display);
+        font-size: clamp(1.15rem, 2vw, 1.55rem);
+        line-height: 1.1;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+
+      .summary-note,
+      .overview-note,
+      .controls-hint,
+      .table-note,
+      .chart-note {
         color: var(--muted);
         font-size: 0.92rem;
+        line-height: 1.45;
       }
 
-      .status strong {
-        color: var(--text);
+      .overview {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .overview-card {
+        padding: 1.15rem 1.2rem;
+        display: grid;
+        gap: 0.4rem;
+      }
+
+      .overview-card.wide {
+        grid-column: span 2;
+      }
+
+      .overview-card .focus-line {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .controls-shell {
+        position: relative;
+        z-index: 1;
+        padding: 1rem;
+        display: grid;
+        gap: 0.85rem;
+      }
+
+      .controls-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .controls-title {
+        font-family: var(--font-display);
+        font-size: 1.35rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
       }
 
       .controls {
         display: grid;
-        grid-template-columns: minmax(150px, 2fr) auto auto;
-        gap: 0.55rem;
+        grid-template-columns: minmax(180px, 2fr) auto auto;
+        gap: 0.8rem;
+        align-items: stretch;
+      }
+
+      .workspace {
+        position: relative;
+        z-index: 1;
+        min-height: 0;
+        padding: 1rem;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 1rem;
       }
 
       input,
@@ -86,74 +357,105 @@
 
       input,
       select {
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 0.58rem 0.68rem;
+        border: 0;
+        border-radius: var(--radius-base);
+        padding: 0.92rem 1rem;
         color: var(--text);
-        background: #fff;
+        background: var(--surface);
+        box-shadow: var(--shadow-inset);
         min-width: 0;
+        transition: box-shadow 300ms ease-out, transform 300ms ease-out;
+      }
+
+      input::placeholder {
+        color: #98a2b3;
       }
 
       button {
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 0.58rem 0.85rem;
-        background: #fff;
+        border: 0;
+        border-radius: var(--radius-base);
+        min-height: 48px;
+        padding: 0.88rem 1.15rem;
+        background: var(--surface);
         color: var(--text);
         cursor: pointer;
-        transition: background-color 120ms ease, border-color 120ms ease;
+        box-shadow: var(--shadow-small);
+        transition: transform 300ms ease-out, box-shadow 300ms ease-out, background-color 300ms ease-out, color 300ms ease-out;
       }
 
-      button:hover {
-        background: #f8faf9;
+      button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-extruded-hover);
       }
 
       button.primary {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #fff;
+        background: linear-gradient(145deg, var(--accent-light), var(--accent));
+        color: #f6f7ff;
+        box-shadow: inset 5px 5px 12px rgba(93, 84, 219, 0.3), inset -5px -5px 12px rgba(255, 255, 255, 0.16),
+          8px 8px 16px rgba(163, 177, 198, 0.48), -8px -8px 16px rgba(255, 255, 255, 0.4);
       }
 
-      button.primary:hover {
-        background: #096864;
+      button.running {
+        background: linear-gradient(145deg, #f1f3f7, #dde3eb);
+        color: var(--text);
       }
 
       button.danger {
         color: var(--danger);
       }
 
+      button:active:not(:disabled),
+      .tab:active {
+        transform: translateY(0.5px);
+        box-shadow: var(--shadow-inset-small);
+      }
+
       button:disabled {
         opacity: 0.6;
         cursor: not-allowed;
+        box-shadow: var(--shadow-small);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
       }
 
       .tabs {
-        display: flex;
-        gap: 0.35rem;
-        flex-wrap: wrap;
+        display: inline-grid;
+        width: fit-content;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.55rem;
+        padding: 0.45rem;
+        border-radius: 24px;
+        box-shadow: var(--shadow-inset);
       }
 
       .tab {
-        border: 1px solid var(--border);
+        min-width: 0;
         border-radius: 999px;
-        padding: 0.34rem 0.74rem;
-        background: #fff;
+        padding: 0.72rem 1rem;
+        background: transparent;
         color: var(--muted);
+        box-shadow: none;
+        font-weight: 700;
       }
 
       .tab.active {
-        border-color: var(--accent);
         color: var(--accent);
-        background: var(--accent-soft);
+        background: var(--surface);
+        box-shadow: var(--shadow-small);
       }
 
       .panel {
-        border: 1px solid var(--border);
-        border-radius: 12px;
+        background: var(--surface);
+        border-radius: 28px;
+        box-shadow: var(--shadow-inset-deep);
         overflow: hidden;
         display: grid;
         grid-template-rows: 1fr;
         min-height: 0;
+        padding: 0.85rem;
       }
 
       .view {
@@ -169,6 +471,9 @@
       .table-wrap {
         height: 100%;
         overflow: auto;
+        border-radius: 22px;
+        box-shadow: var(--shadow-inset);
+        padding: 0.4rem;
       }
 
       table {
@@ -179,16 +484,30 @@
       th,
       td {
         text-align: left;
-        padding: 0.58rem 0.62rem;
-        border-bottom: 1px solid #edf1f0;
+        padding: 0.9rem 0.95rem;
+        border-bottom: 1px solid rgba(107, 114, 128, 0.12);
       }
 
       th {
         position: sticky;
         top: 0;
-        background: #f8fbfa;
+        background: rgba(224, 229, 236, 0.96);
         z-index: 1;
-        font-weight: 600;
+        font-size: 0.82rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        backdrop-filter: blur(8px);
+      }
+
+      tbody tr {
+        transition: transform 300ms ease-out, background-color 300ms ease-out;
+      }
+
+      tbody tr:hover {
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.16);
       }
 
       tr:last-child td {
@@ -202,10 +521,11 @@
       }
 
       .dot {
-        width: 0.62rem;
-        height: 0.62rem;
-        border-radius: 999px;
-        background: var(--accent);
+        width: 0.84rem;
+        height: 0.84rem;
+        border-radius: 50%;
+        background: linear-gradient(145deg, var(--accent-secondary), var(--accent));
+        box-shadow: 4px 4px 8px rgba(163, 177, 198, 0.35), -3px -3px 8px rgba(255, 255, 255, 0.4);
       }
 
       .row-actions {
@@ -213,29 +533,41 @@
         white-space: nowrap;
       }
 
+      .row-actions button {
+        min-height: 40px;
+        padding-inline: 0.95rem;
+      }
+
       .summary {
         color: var(--muted);
-        font-size: 0.9rem;
+        font-size: 0.95rem;
       }
 
       .chart-wrap {
         height: 100%;
         display: grid;
-        grid-template-rows: auto 1fr;
-        gap: 0.35rem;
-        padding: 0.6rem;
+        grid-template-rows: auto auto 1fr;
+        gap: 0.55rem;
+        padding: 0.8rem;
       }
 
-      .chart-title {
-        font-size: 0.93rem;
+      .chart-subtitle {
         color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .chart-surface {
+        min-height: 0;
+        border-radius: 22px;
+        box-shadow: var(--shadow-inset);
+        padding: 0.85rem;
       }
 
       canvas {
         width: 100%;
         height: 100%;
-        border-radius: 8px;
-        background: linear-gradient(to bottom, #fbfdfc, #f5f8f7);
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(224, 229, 236, 0.28));
       }
 
       .empty {
@@ -244,17 +576,21 @@
         place-items: center;
         color: var(--muted);
         text-align: center;
-        padding: 1rem;
+        padding: 2rem;
+        border-radius: 22px;
+        box-shadow: var(--shadow-inset);
       }
 
       .modal {
         position: fixed;
         inset: 0;
-        background: rgba(21, 33, 33, 0.38);
+        background: rgba(61, 72, 82, 0.2);
+        backdrop-filter: blur(10px);
         display: none;
         align-items: center;
         justify-content: center;
         padding: 1rem;
+        z-index: 10;
       }
 
       .modal.open {
@@ -263,79 +599,221 @@
 
       .modal-card {
         width: min(420px, 100%);
-        background: #fff;
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        padding: 0.9rem;
+        padding: 1.2rem;
         display: grid;
-        gap: 0.72rem;
+        gap: 0.9rem;
+      }
+
+      .modal-title {
+        font-family: var(--font-display);
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .modal-copy {
+        color: var(--muted);
+        line-height: 1.5;
       }
 
       .modal-actions {
         display: flex;
         justify-content: flex-end;
-        gap: 0.45rem;
+        gap: 0.65rem;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+
+        50% {
+          transform: translateY(-8px);
+        }
+      }
+
+      @media (max-width: 980px) {
+        .hero {
+          grid-template-columns: 1fr;
+        }
+
+        .summary-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .overview {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .overview-card.wide {
+          grid-column: span 2;
+        }
       }
 
       @media (max-width: 760px) {
         .app {
-          height: calc(100vh - 1rem);
-          padding: 0.7rem;
-          border-radius: 10px;
+          min-height: calc(100vh - 1rem);
+          padding: 0.85rem;
+          border-radius: 28px;
         }
 
-        .header {
-          grid-template-columns: 1fr;
-          gap: 0.2rem;
+        .hero-copy,
+        .hero-summary,
+        .workspace,
+        .controls-shell,
+        .overview-card {
+          border-radius: 24px;
+        }
+
+        .hero-copy {
+          min-height: unset;
+          padding: 1.3rem;
+        }
+
+        .hero-summary {
+          min-height: unset;
         }
 
         .controls {
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: 1fr;
         }
 
-        .controls input {
-          grid-column: 1 / -1;
+        .controls-head {
+          align-items: flex-start;
         }
 
-        button {
-          padding: 0.56rem 0.7rem;
+        .tabs {
+          width: 100%;
+        }
+
+        .overview {
+          grid-template-columns: 1fr;
+        }
+
+        .overview-card.wide {
+          grid-column: auto;
+        }
+
+        .summary-grid {
+          grid-template-columns: 1fr;
         }
 
         th,
         td {
-          padding: 0.5rem;
+          padding: 0.75rem;
         }
       }
 
       @media (max-width: 460px) {
+        body {
+          padding: 0.5rem;
+        }
+
+        .app {
+          min-height: calc(100vh - 1rem);
+          padding: 0.65rem;
+        }
+
         .title {
-          font-size: 1.1rem;
+          font-size: 2.3rem;
         }
 
         .status,
-        .summary {
-          font-size: 0.85rem;
+        .summary,
+        .controls-hint,
+        .chart-subtitle,
+        .table-note {
+          font-size: 0.88rem;
+        }
+
+        .tabs {
+          grid-template-columns: 1fr;
         }
       }
     </style>
   </head>
   <body>
     <main class="app" aria-label="Tiny Time app">
-      <header class="header">
-        <div>
-          <div class="title">Tiny Time</div>
-          <div class="status" id="statusLine">No active timer.</div>
-        </div>
-        <div class="summary" id="summaryLine">Total tracked: 00:00:00</div>
+      <div class="ambient-ring ring-a" aria-hidden="true"></div>
+      <div class="ambient-ring ring-b" aria-hidden="true"></div>
+
+      <header class="hero">
+        <section class="hero-copy" aria-labelledby="appTitle">
+          <div class="eyebrow">Single-page focus tracker</div>
+          <h1 class="title" id="appTitle">Tiny Time</h1>
+          <p class="status" id="statusLine">No active timer.</p>
+        </section>
+
+        <section class="hero-summary" aria-label="Session summary">
+          <div class="hero-visual" aria-hidden="true">
+            <div class="visual-core"></div>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-card primary">
+              <span class="summary-label">Total tracked</span>
+              <strong class="summary-value" id="summaryLine">00:00:00</strong>
+              <span class="summary-note">Across every stored project.</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Projects</span>
+              <strong class="summary-value" id="projectCount">0</strong>
+              <span class="summary-note">Ready to track.</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Sessions</span>
+              <strong class="summary-value" id="sessionCount">0</strong>
+              <span class="summary-note">Completed runs.</span>
+            </div>
+          </div>
+        </section>
       </header>
 
-      <section class="controls" aria-label="Project and timer controls">
-        <input id="projectInput" type="text" maxlength="60" placeholder="New project name" aria-label="Project name" />
-        <button id="addProjectBtn">Add Project</button>
-        <button id="timerBtn" class="primary">Start Timer</button>
+      <section class="overview" aria-label="Tracking overview">
+        <article class="overview-card">
+          <span class="overview-label">Current mode</span>
+          <strong class="overview-value" id="modeLine">Idle</strong>
+          <span class="overview-note">Start a timer to lock in a focused block.</span>
+        </article>
+        <article class="overview-card">
+          <span class="overview-label">Last 14 days</span>
+          <strong class="overview-value" id="recentLine">00:00:00</strong>
+          <span class="overview-note">Rolling total from recent sessions.</span>
+        </article>
+        <article class="overview-card wide">
+          <span class="overview-label">Focus project</span>
+          <p class="focus-line" id="focusLine"><strong>Waiting to start.</strong> Add a project, then begin tracking.</p>
+        </article>
       </section>
 
-      <section>
+      <section class="controls-shell" aria-label="Project and timer controls">
+        <div class="controls-head">
+          <div>
+            <div class="controls-title">Shape the next session</div>
+            <div class="controls-hint">Projects stay local in this browser. Choose a name, add it once, then start and stop as needed.</div>
+          </div>
+          <div class="table-note" id="tableNote">The table ranks projects by tracked time.</div>
+        </div>
+        <div class="controls">
+          <input id="projectInput" type="text" maxlength="60" placeholder="New project name" aria-label="Project name" />
+          <button id="addProjectBtn">Add Project</button>
+          <button id="timerBtn" class="primary">Start Timer</button>
+        </div>
+      </section>
+
+      <section class="workspace">
         <nav class="tabs" aria-label="Views">
           <button class="tab active" data-tab="table">Table</button>
           <button class="tab" data-tab="projectGraph">Project Graph</button>
@@ -350,14 +828,20 @@
           <div class="view" id="projectGraphView">
             <div class="chart-wrap">
               <div class="chart-title">Hours tracked per project</div>
-              <canvas id="projectCanvas" aria-label="Project totals bar chart"></canvas>
+              <div class="chart-subtitle">Top projects by cumulative time, including the active timer.</div>
+              <div class="chart-surface">
+                <canvas id="projectCanvas" aria-label="Project totals bar chart"></canvas>
+              </div>
             </div>
           </div>
 
           <div class="view" id="dailyGraphView">
             <div class="chart-wrap">
               <div class="chart-title">Daily tracked time (last 14 days)</div>
-              <canvas id="dailyCanvas" aria-label="Daily totals bar chart"></canvas>
+              <div class="chart-subtitle">Recent daily totals from completed sessions and anything currently running.</div>
+              <div class="chart-surface">
+                <canvas id="dailyCanvas" aria-label="Daily totals bar chart"></canvas>
+              </div>
             </div>
           </div>
         </div>
@@ -366,7 +850,8 @@
 
     <div class="modal" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
       <div class="modal-card">
-        <div id="startTitle"><strong>Select a project</strong></div>
+        <div class="modal-title" id="startTitle">Select a project</div>
+        <div class="modal-copy">Choose the project you want to focus on for this session.</div>
         <select id="startProjectSelect" aria-label="Select project to start timer"></select>
         <div class="modal-actions">
           <button id="cancelStartBtn">Cancel</button>
@@ -385,6 +870,12 @@
           timerBtn: document.getElementById("timerBtn"),
           statusLine: document.getElementById("statusLine"),
           summaryLine: document.getElementById("summaryLine"),
+          projectCount: document.getElementById("projectCount"),
+          sessionCount: document.getElementById("sessionCount"),
+          modeLine: document.getElementById("modeLine"),
+          recentLine: document.getElementById("recentLine"),
+          focusLine: document.getElementById("focusLine"),
+          tableNote: document.getElementById("tableNote"),
           tableWrap: document.getElementById("tableWrap"),
           tabs: Array.from(document.querySelectorAll(".tab")),
           views: {
@@ -618,6 +1109,7 @@
 
         function render() {
           renderHeader();
+          renderOverview();
           renderTable();
           renderTabs();
           renderViews();
@@ -625,26 +1117,64 @@
 
         function renderHeader() {
           const totalMs = state.projects.reduce((sum, p) => sum + effectiveProjectMs(p), 0);
-          el.summaryLine.textContent = `Total tracked: ${formatDuration(totalMs)}`;
+          el.summaryLine.textContent = formatDuration(totalMs);
+          el.projectCount.textContent = String(state.projects.length);
+          el.sessionCount.textContent = String(state.sessions.length);
 
           if (state.activeTimer) {
             const project = findProject(state.activeTimer.projectId);
             const name = project ? project.name : "Unknown project";
             const runningMs = Math.max(0, Date.now() - state.activeTimer.startMs);
-            el.statusLine.innerHTML = `Running: <strong>${escapeHtml(name)}</strong> (${formatDuration(runningMs)})`;
+            el.statusLine.innerHTML = `Currently carving time into <strong>${escapeHtml(name)}</strong> for ${formatDuration(
+              runningMs
+            )}.`;
             el.timerBtn.textContent = "Stop Timer";
             el.timerBtn.classList.remove("primary");
+            el.timerBtn.classList.add("running");
           } else {
-            el.statusLine.textContent = "No active timer.";
+            el.statusLine.textContent = "No active timer. Your projects are ready when you are.";
             el.timerBtn.textContent = "Start Timer";
             el.timerBtn.classList.add("primary");
+            el.timerBtn.classList.remove("running");
           }
+        }
+
+        function renderOverview() {
+          const recentMs = aggregateLastDays(14).reduce((sum, day) => sum + day.ms, 0);
+          el.recentLine.textContent = formatDuration(recentMs);
+          el.tableNote.textContent = state.projects.length
+            ? `The table ranks ${state.projects.length} project${state.projects.length === 1 ? "" : "s"} by tracked time.`
+            : "Add a project to populate the ranked table.";
+
+          if (state.activeTimer) {
+            const project = findProject(state.activeTimer.projectId);
+            const name = project ? project.name : "Unknown project";
+            el.modeLine.textContent = "Running";
+            el.focusLine.innerHTML = `<strong>${escapeHtml(name)}</strong> is the active focus project right now.`;
+            return;
+          }
+
+          el.modeLine.textContent = state.projects.length ? "Ready" : "Idle";
+          if (!state.projects.length) {
+            el.focusLine.innerHTML = "<strong>Waiting to start.</strong> Add a project, then begin tracking.";
+            return;
+          }
+
+          const topProject = [...state.projects].sort((a, b) => effectiveProjectMs(b) - effectiveProjectMs(a))[0];
+          if (!topProject || effectiveProjectMs(topProject) <= 0) {
+            el.focusLine.innerHTML = "<strong>No tracked sessions yet.</strong> Start the timer to create the first one.";
+            return;
+          }
+
+          el.focusLine.innerHTML = `<strong>${escapeHtml(topProject.name)}</strong> leads with ${formatDuration(
+            effectiveProjectMs(topProject)
+          )} tracked.`;
         }
 
         function renderTable() {
           const projects = [...state.projects].sort((a, b) => effectiveProjectMs(b) - effectiveProjectMs(a));
           if (!projects.length) {
-            el.tableWrap.innerHTML = `<div class=\"empty\">No projects yet.<br/>Add a project to start tracking time.</div>`;
+            el.tableWrap.innerHTML = `<div class="empty">No projects yet.<br />Add a project to start tracking time.</div>`;
             return;
           }
 
@@ -659,7 +1189,7 @@
                       <span>${escapeHtml(p.name)}</span>
                     </div>
                   </td>
-                  <td>${formatDuration(effectiveProjectMs(p))}${isRunning ? " (running)" : ""}</td>
+                  <td>${formatDuration(effectiveProjectMs(p))}${isRunning ? " • live" : ""}</td>
                   <td class="row-actions">
                     <button class="danger" data-remove-id="${escapeHtml(p.id)}">Remove</button>
                   </td>
@@ -775,43 +1305,55 @@
           ctx.clearRect(0, 0, w, h);
 
           if (!data.length) {
-            ctx.fillStyle = "#6b7675";
-            ctx.font = "14px sans-serif";
+            ctx.fillStyle = getCssVar("--muted");
+            ctx.font = `600 14px ${getCssVar("--font-body")}`;
             ctx.textAlign = "center";
             ctx.fillText("No time data yet", w / 2, h / 2);
             return;
           }
 
           const maxMs = Math.max(1, ...data.map((d) => d.ms));
-          const leftPad = 26;
-          const rightPad = 8;
-          const topPad = 14;
-          const bottomPad = 30;
+          const leftPad = 22;
+          const rightPad = 14;
+          const topPad = 16;
+          const bottomPad = 34;
           const chartW = Math.max(1, w - leftPad - rightPad);
           const chartH = Math.max(1, h - topPad - bottomPad);
           const barW = chartW / data.length;
 
-          ctx.fillStyle = "#dbe5e4";
-          ctx.fillRect(leftPad, topPad + chartH, chartW, 1);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(107, 114, 128, 0.14)";
+          ctx.beginPath();
+          ctx.moveTo(leftPad, topPad + chartH + 0.5);
+          ctx.lineTo(leftPad + chartW, topPad + chartH + 0.5);
+          ctx.stroke();
+
+          const barGradient = ctx.createLinearGradient(0, topPad, 0, topPad + chartH);
+          barGradient.addColorStop(0, getCssVar("--accent-light"));
+          barGradient.addColorStop(1, getCssVar("--accent"));
 
           data.forEach((item, i) => {
-            const valueH = (item.ms / maxMs) * (chartH - 8);
+            const valueH = Math.max(10, (item.ms / maxMs) * (chartH - 10));
             const x = leftPad + i * barW + barW * 0.18;
             const y = topPad + chartH - valueH;
             const width = barW * 0.64;
 
-            ctx.fillStyle = "#0b7a75";
+            ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+            roundRect(ctx, x, topPad + 10, width, chartH - 10, Math.min(14, width / 2));
+            ctx.fill();
+
+            ctx.fillStyle = barGradient;
             roundRect(ctx, x, y, width, valueH, 4);
             ctx.fill();
 
-            ctx.fillStyle = "#4d5b5a";
-            ctx.font = "11px sans-serif";
+            ctx.fillStyle = getCssVar("--muted");
+            ctx.font = `600 11px ${getCssVar("--font-body")}`;
             ctx.textAlign = "center";
             ctx.fillText(cfg.labelFormatter(item), x + width / 2, topPad + chartH + 14);
 
             if (data.length <= 7 || i % 2 === 0) {
-              ctx.fillStyle = "#254a48";
-              ctx.font = "11px sans-serif";
+              ctx.fillStyle = getCssVar("--text");
+              ctx.font = `700 11px ${getCssVar("--font-body")}`;
               ctx.fillText(cfg.valueFormatter(item), x + width / 2, Math.max(10, y - 4));
             }
           });
@@ -836,6 +1378,10 @@
 
         function trimLabel(value, max) {
           return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+        }
+
+        function getCssVar(name) {
+          return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         }
 
         function escapeHtml(value) {
