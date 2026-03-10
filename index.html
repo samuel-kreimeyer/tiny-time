@@ -424,7 +424,7 @@
       .tabs {
         display: inline-grid;
         width: fit-content;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 0.55rem;
         padding: 0.45rem;
         border-radius: 24px;
@@ -531,6 +531,21 @@
       .row-actions {
         text-align: right;
         white-space: nowrap;
+      }
+
+      .time-stack {
+        display: grid;
+        gap: 0.16rem;
+      }
+
+      .time-primary {
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .time-secondary {
+        font-size: 0.84rem;
+        color: var(--muted);
       }
 
       .row-actions button {
@@ -763,9 +778,9 @@
           </div>
           <div class="summary-grid">
             <div class="summary-card primary">
-              <span class="summary-label">Total tracked</span>
+              <span class="summary-label">Today tracked</span>
               <strong class="summary-value" id="summaryLine">00:00:00</strong>
-              <span class="summary-note">Across every stored project.</span>
+              <span class="summary-note">Resets at midnight in your local time.</span>
             </div>
             <div class="summary-card">
               <span class="summary-label">Projects</span>
@@ -785,15 +800,15 @@
         <article class="overview-card">
           <span class="overview-label">Current mode</span>
           <strong class="overview-value" id="modeLine">Idle</strong>
-          <span class="overview-note">Start a timer to lock in a focused block.</span>
+          <span class="overview-note">Track today first. History rolls into weekly totals.</span>
         </article>
         <article class="overview-card">
-          <span class="overview-label">Last 14 days</span>
+          <span class="overview-label">This week</span>
           <strong class="overview-value" id="recentLine">00:00:00</strong>
-          <span class="overview-note">Rolling total from recent sessions.</span>
+          <span class="overview-note">Monday through today, including the active timer.</span>
         </article>
         <article class="overview-card wide">
-          <span class="overview-label">Focus project</span>
+          <span class="overview-label">Today&apos;s focus</span>
           <p class="focus-line" id="focusLine"><strong>Waiting to start.</strong> Add a project, then begin tracking.</p>
         </article>
       </section>
@@ -802,9 +817,9 @@
         <div class="controls-head">
           <div>
             <div class="controls-title">Shape the next session</div>
-            <div class="controls-hint">Projects stay local in this browser. Choose a name, add it once, then start and stop as needed.</div>
+            <div class="controls-hint">Projects stay local in this browser. Daily time resets at midnight, while completed work stays saved for charts and weekly review.</div>
           </div>
-          <div class="table-note" id="tableNote">The table ranks projects by tracked time.</div>
+          <div class="table-note" id="tableNote">The table ranks projects by tracked time today.</div>
         </div>
         <div class="controls">
           <input id="projectInput" type="text" maxlength="60" placeholder="New project name" aria-label="Project name" />
@@ -818,6 +833,7 @@
           <button class="tab active" data-tab="table">Table</button>
           <button class="tab" data-tab="projectGraph">Project Graph</button>
           <button class="tab" data-tab="dailyGraph">Daily Graph</button>
+          <button class="tab" data-tab="weeklyGraph">Weekly Graph</button>
         </nav>
 
         <div class="panel">
@@ -841,6 +857,16 @@
               <div class="chart-subtitle">Recent daily totals from completed sessions and anything currently running.</div>
               <div class="chart-surface">
                 <canvas id="dailyCanvas" aria-label="Daily totals bar chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="view" id="weeklyGraphView">
+            <div class="chart-wrap">
+              <div class="chart-title">Weekly tracked time (last 8 weeks)</div>
+              <div class="chart-subtitle">Saved history rolled up by week, including whatever is still running now.</div>
+              <div class="chart-surface">
+                <canvas id="weeklyCanvas" aria-label="Weekly totals bar chart"></canvas>
               </div>
             </div>
           </div>
@@ -882,9 +908,11 @@
             table: document.getElementById("tableView"),
             projectGraph: document.getElementById("projectGraphView"),
             dailyGraph: document.getElementById("dailyGraphView"),
+            weeklyGraph: document.getElementById("weeklyGraphView"),
           },
           projectCanvas: document.getElementById("projectCanvas"),
           dailyCanvas: document.getElementById("dailyCanvas"),
+          weeklyCanvas: document.getElementById("weeklyCanvas"),
           startModal: document.getElementById("startModal"),
           startProjectSelect: document.getElementById("startProjectSelect"),
           cancelStartBtn: document.getElementById("cancelStartBtn"),
@@ -894,6 +922,11 @@
         let state = loadState();
         let activeTab = "table";
         let tickHandle = null;
+        let lastCalendarDayKey = dayKey(new Date());
+
+        if (rollActiveTimerForward()) {
+          persist();
+        }
 
         bindEvents();
         render();
@@ -930,18 +963,22 @@
                 .filter((s) => s && typeof s.projectId === "string")
                 .map((s) => ({
                   projectId: s.projectId,
-                  startMs: Number.isFinite(s.startMs) ? s.startMs : 0,
-                  endMs: Number.isFinite(s.endMs) ? s.endMs : 0,
+                  startMs: Number.isFinite(s.startMs) ? Math.max(0, s.startMs) : 0,
+                  endMs: Number.isFinite(s.endMs)
+                    ? Math.max(0, s.endMs)
+                    : Number.isFinite(s.startMs) && Number.isFinite(s.durationMs)
+                      ? Math.max(0, s.startMs + s.durationMs)
+                      : 0,
                   durationMs: Number.isFinite(s.durationMs) ? Math.max(0, Math.round(s.durationMs)) : 0,
                 }))
-                .filter((s) => s.durationMs > 0)
+                .filter((s) => s.durationMs > 0 && s.endMs > s.startMs)
             : [];
 
           const activeTimer =
             input.activeTimer &&
             typeof input.activeTimer.projectId === "string" &&
             Number.isFinite(input.activeTimer.startMs)
-              ? { projectId: input.activeTimer.projectId, startMs: input.activeTimer.startMs }
+              ? { projectId: input.activeTimer.projectId, startMs: Math.max(0, input.activeTimer.startMs) }
               : null;
 
           return { projects, sessions, activeTimer };
@@ -997,6 +1034,7 @@
           window.addEventListener("resize", () => {
             if (activeTab === "projectGraph") drawProjectChart();
             if (activeTab === "dailyGraph") drawDailyChart();
+            if (activeTab === "weeklyGraph") drawWeeklyChart();
           });
         }
 
@@ -1068,17 +1106,8 @@
           if (!timer) return;
 
           const now = Date.now();
-          const durationMs = Math.max(0, now - timer.startMs);
-          const project = findProject(timer.projectId);
-          if (project) {
-            project.totalMs += durationMs;
-            state.sessions.push({
-              projectId: timer.projectId,
-              startMs: timer.startMs,
-              endMs: now,
-              durationMs,
-            });
-          }
+          rollActiveTimerForward(now);
+          commitSessionSlice(timer.projectId, timer.startMs, now);
           state.activeTimer = null;
           persist();
           render();
@@ -1091,6 +1120,22 @@
         function effectiveProjectMs(project) {
           if (!state.activeTimer || state.activeTimer.projectId !== project.id) return project.totalMs;
           return project.totalMs + Math.max(0, Date.now() - state.activeTimer.startMs);
+        }
+
+        function projectTodayMs(projectId) {
+          const todayStart = startOfLocalDayMs(Date.now());
+          let totalMs = 0;
+
+          for (const session of state.sessions) {
+            if (session.projectId !== projectId) continue;
+            totalMs += overlapDuration(session.startMs, sessionEndMs(session), todayStart, Number.POSITIVE_INFINITY);
+          }
+
+          if (state.activeTimer && state.activeTimer.projectId === projectId) {
+            totalMs += overlapDuration(state.activeTimer.startMs, Date.now(), todayStart, Number.POSITIVE_INFINITY);
+          }
+
+          return totalMs;
         }
 
         function formatDuration(ms) {
@@ -1108,6 +1153,7 @@
         }
 
         function render() {
+          lastCalendarDayKey = dayKey(new Date());
           renderHeader();
           renderOverview();
           renderTable();
@@ -1116,7 +1162,7 @@
         }
 
         function renderHeader() {
-          const totalMs = state.projects.reduce((sum, p) => sum + effectiveProjectMs(p), 0);
+          const totalMs = todayTotalMs();
           el.summaryLine.textContent = formatDuration(totalMs);
           el.projectCount.textContent = String(state.projects.length);
           el.sessionCount.textContent = String(state.sessions.length);
@@ -1127,12 +1173,12 @@
             const runningMs = Math.max(0, Date.now() - state.activeTimer.startMs);
             el.statusLine.innerHTML = `Currently carving time into <strong>${escapeHtml(name)}</strong> for ${formatDuration(
               runningMs
-            )}.`;
+            )} today.`;
             el.timerBtn.textContent = "Stop Timer";
             el.timerBtn.classList.remove("primary");
             el.timerBtn.classList.add("running");
           } else {
-            el.statusLine.textContent = "No active timer. Your projects are ready when you are.";
+            el.statusLine.textContent = "No active timer. Today starts fresh at midnight.";
             el.timerBtn.textContent = "Start Timer";
             el.timerBtn.classList.add("primary");
             el.timerBtn.classList.remove("running");
@@ -1140,17 +1186,19 @@
         }
 
         function renderOverview() {
-          const recentMs = aggregateLastDays(14).reduce((sum, day) => sum + day.ms, 0);
+          const recentMs = currentWeekTotalMs();
           el.recentLine.textContent = formatDuration(recentMs);
           el.tableNote.textContent = state.projects.length
-            ? `The table ranks ${state.projects.length} project${state.projects.length === 1 ? "" : "s"} by tracked time.`
-            : "Add a project to populate the ranked table.";
+            ? `The table ranks ${state.projects.length} project${state.projects.length === 1 ? "" : "s"} by time tracked today.`
+            : "Add a project to populate the daily ranking.";
 
           if (state.activeTimer) {
             const project = findProject(state.activeTimer.projectId);
             const name = project ? project.name : "Unknown project";
             el.modeLine.textContent = "Running";
-            el.focusLine.innerHTML = `<strong>${escapeHtml(name)}</strong> is the active focus project right now.`;
+            el.focusLine.innerHTML = `<strong>${escapeHtml(name)}</strong> is leading today with ${formatDuration(
+              projectTodayMs(state.activeTimer.projectId)
+            )}.`;
             return;
           }
 
@@ -1160,38 +1208,59 @@
             return;
           }
 
-          const topProject = [...state.projects].sort((a, b) => effectiveProjectMs(b) - effectiveProjectMs(a))[0];
-          if (!topProject || effectiveProjectMs(topProject) <= 0) {
-            el.focusLine.innerHTML = "<strong>No tracked sessions yet.</strong> Start the timer to create the first one.";
+          const topProject = [...state.projects]
+            .map((project) => ({ project, todayMs: projectTodayMs(project.id) }))
+            .sort((a, b) => b.todayMs - a.todayMs || effectiveProjectMs(b.project) - effectiveProjectMs(a.project))[0];
+
+          if (!topProject || topProject.todayMs <= 0) {
+            el.focusLine.innerHTML = "<strong>No tracked time today.</strong> Start the timer to create the first block.";
             return;
           }
 
-          el.focusLine.innerHTML = `<strong>${escapeHtml(topProject.name)}</strong> leads with ${formatDuration(
-            effectiveProjectMs(topProject)
-          )} tracked.`;
+          el.focusLine.innerHTML = `<strong>${escapeHtml(topProject.project.name)}</strong> leads today with ${formatDuration(
+            topProject.todayMs
+          )}.`;
         }
 
         function renderTable() {
-          const projects = [...state.projects].sort((a, b) => effectiveProjectMs(b) - effectiveProjectMs(a));
+          const projects = [...state.projects]
+            .map((project) => ({
+              project,
+              todayMs: projectTodayMs(project.id),
+              totalMs: effectiveProjectMs(project),
+            }))
+            .sort((a, b) => b.todayMs - a.todayMs || b.totalMs - a.totalMs);
+
           if (!projects.length) {
             el.tableWrap.innerHTML = `<div class="empty">No projects yet.<br />Add a project to start tracking time.</div>`;
             return;
           }
 
           const rows = projects
-            .map((p) => {
-              const isRunning = state.activeTimer && state.activeTimer.projectId === p.id;
+            .map(({ project, todayMs, totalMs }) => {
+              const isRunning = state.activeTimer && state.activeTimer.projectId === project.id;
               return `
                 <tr>
                   <td>
                     <div class="project-cell">
                       <span class="dot"></span>
-                      <span>${escapeHtml(p.name)}</span>
+                      <span>${escapeHtml(project.name)}</span>
                     </div>
                   </td>
-                  <td>${formatDuration(effectiveProjectMs(p))}${isRunning ? " • live" : ""}</td>
+                  <td>
+                    <div class="time-stack">
+                      <span class="time-primary">${formatDuration(todayMs)}${isRunning ? " • live" : ""}</span>
+                      <span class="time-secondary">Today</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="time-stack">
+                      <span class="time-primary">${formatDuration(totalMs)}</span>
+                      <span class="time-secondary">Saved total</span>
+                    </div>
+                  </td>
                   <td class="row-actions">
-                    <button class="danger" data-remove-id="${escapeHtml(p.id)}">Remove</button>
+                    <button class="danger" data-remove-id="${escapeHtml(project.id)}">Remove</button>
                   </td>
                 </tr>
               `;
@@ -1203,7 +1272,8 @@
               <thead>
                 <tr>
                   <th>Project</th>
-                  <th>Tracked Time</th>
+                  <th>Today</th>
+                  <th>Total</th>
                   <th></th>
                 </tr>
               </thead>
@@ -1229,6 +1299,7 @@
 
           if (activeTab === "projectGraph") drawProjectChart();
           if (activeTab === "dailyGraph") drawDailyChart();
+          if (activeTab === "weeklyGraph") drawWeeklyChart();
         }
 
         function drawProjectChart() {
@@ -1252,10 +1323,17 @@
           });
         }
 
+        function drawWeeklyChart() {
+          const series = aggregateLastWeeks(8);
+          drawBarChart(el.weeklyCanvas, series, {
+            labelFormatter: (item) => item.label,
+            valueFormatter: (item) => `${(item.ms / 3600000).toFixed(1)}h`,
+          });
+        }
+
         function aggregateLastDays(days) {
           const bucket = new Map();
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
+          const today = startOfLocalDay(new Date());
 
           for (let i = days - 1; i >= 0; i -= 1) {
             const d = new Date(today);
@@ -1267,26 +1345,46 @@
             });
           }
 
-          for (const session of state.sessions) {
-            const d = new Date(session.endMs);
-            d.setHours(0, 0, 0, 0);
-            const key = dayKey(d);
-            if (bucket.has(key)) {
-              bucket.get(key).ms += session.durationMs;
-            }
+          forEachStoredRange((startMs, endMs) => {
+            splitRangeByLocalDay(startMs, endMs, (sliceStart, sliceEnd) => {
+              const key = dayKey(new Date(sliceStart));
+              if (bucket.has(key)) {
+                bucket.get(key).ms += sliceEnd - sliceStart;
+              }
+            });
+          });
+
+          return Array.from(bucket.values());
+        }
+
+        function aggregateLastWeeks(weeks) {
+          const bucket = new Map();
+          const thisWeek = startOfLocalWeek(new Date());
+
+          for (let i = weeks - 1; i >= 0; i -= 1) {
+            const d = new Date(thisWeek);
+            d.setDate(thisWeek.getDate() - i * 7);
+            const key = weekKey(d);
+            bucket.set(key, {
+              label: `${d.getMonth() + 1}/${d.getDate()}`,
+              ms: 0,
+            });
           }
 
-          if (state.activeTimer) {
-            const project = findProject(state.activeTimer.projectId);
-            if (project) {
-              const d = new Date();
-              d.setHours(0, 0, 0, 0);
-              const key = dayKey(d);
+          forEachStoredRange((startMs, endMs) => {
+            let cursor = startMs;
+            while (cursor < endMs) {
+              const weekStart = startOfLocalWeek(new Date(cursor));
+              const nextWeekStart = new Date(weekStart);
+              nextWeekStart.setDate(weekStart.getDate() + 7);
+              const sliceEnd = Math.min(endMs, nextWeekStart.getTime());
+              const key = weekKey(weekStart);
               if (bucket.has(key)) {
-                bucket.get(key).ms += Math.max(0, Date.now() - state.activeTimer.startMs);
+                bucket.get(key).ms += sliceEnd - cursor;
               }
+              cursor = sliceEnd;
             }
-          }
+          });
 
           return Array.from(bucket.values());
         }
@@ -1376,6 +1474,118 @@
           ).padStart(2, "0")}`;
         }
 
+        function weekKey(date) {
+          return dayKey(startOfLocalWeek(date));
+        }
+
+        function sessionEndMs(session) {
+          return session.endMs > session.startMs ? session.endMs : session.startMs + session.durationMs;
+        }
+
+        function startOfLocalDay(date) {
+          const value = new Date(date);
+          value.setHours(0, 0, 0, 0);
+          return value;
+        }
+
+        function startOfLocalDayMs(ms) {
+          return startOfLocalDay(new Date(ms)).getTime();
+        }
+
+        function nextLocalDayStartMs(ms) {
+          const value = startOfLocalDay(new Date(ms));
+          value.setDate(value.getDate() + 1);
+          return value.getTime();
+        }
+
+        function startOfLocalWeek(date) {
+          const value = startOfLocalDay(date);
+          const offset = (value.getDay() + 6) % 7;
+          value.setDate(value.getDate() - offset);
+          return value;
+        }
+
+        function overlapDuration(startMs, endMs, rangeStartMs, rangeEndMs) {
+          const from = Math.max(startMs, rangeStartMs);
+          const to = Math.min(endMs, rangeEndMs);
+          return Math.max(0, to - from);
+        }
+
+        function splitRangeByLocalDay(startMs, endMs, callback) {
+          let cursor = startMs;
+          while (cursor < endMs) {
+            const sliceEnd = Math.min(endMs, nextLocalDayStartMs(cursor));
+            callback(cursor, sliceEnd);
+            cursor = sliceEnd;
+          }
+        }
+
+        function commitSessionSlice(projectId, startMs, endMs) {
+          const durationMs = Math.max(0, endMs - startMs);
+          if (!durationMs) return;
+
+          const project = findProject(projectId);
+          if (!project) return;
+
+          project.totalMs += durationMs;
+          state.sessions.push({
+            projectId,
+            startMs,
+            endMs,
+            durationMs,
+          });
+        }
+
+        function rollActiveTimerForward(now = Date.now()) {
+          const timer = state.activeTimer;
+          if (!timer) return false;
+
+          const project = findProject(timer.projectId);
+          if (!project) {
+            state.activeTimer = null;
+            return true;
+          }
+
+          let changed = false;
+          while (timer.startMs < now) {
+            const nextBoundary = nextLocalDayStartMs(timer.startMs);
+            if (nextBoundary > now) break;
+            commitSessionSlice(timer.projectId, timer.startMs, nextBoundary);
+            timer.startMs = nextBoundary;
+            changed = true;
+          }
+
+          return changed;
+        }
+
+        function forEachStoredRange(callback) {
+          for (const session of state.sessions) {
+            callback(session.startMs, sessionEndMs(session));
+          }
+
+          if (state.activeTimer && findProject(state.activeTimer.projectId)) {
+            callback(state.activeTimer.startMs, Date.now());
+          }
+        }
+
+        function todayTotalMs() {
+          const todayStart = startOfLocalDayMs(Date.now());
+          let totalMs = 0;
+          forEachStoredRange((startMs, endMs) => {
+            totalMs += overlapDuration(startMs, endMs, todayStart, Number.POSITIVE_INFINITY);
+          });
+          return totalMs;
+        }
+
+        function currentWeekTotalMs() {
+          const weekStart = startOfLocalWeek(new Date()).getTime();
+          let totalMs = 0;
+          forEachStoredRange((startMs, endMs) => {
+            totalMs += overlapDuration(startMs, endMs, weekStart, Number.POSITIVE_INFINITY);
+          });
+          return totalMs;
+        }
+
         function trimLabel(value, max) {
           return value.length > max ? `${value.slice(0, max - 1)}…` : value;
         }
@@ -1396,11 +1606,27 @@
         function startTicking() {
           if (tickHandle) clearInterval(tickHandle);
           tickHandle = setInterval(() => {
+            const changed = rollActiveTimerForward();
+            if (changed) {
+              persist();
+              render();
+              return;
+            }
+
+            const currentDayKey = dayKey(new Date());
+            if (currentDayKey !== lastCalendarDayKey) {
+              lastCalendarDayKey = currentDayKey;
+              render();
+              return;
+            }
+
             if (!state.activeTimer) return;
             renderHeader();
+            renderOverview();
             renderTable();
             if (activeTab === "projectGraph") drawProjectChart();
             if (activeTab === "dailyGraph") drawDailyChart();
+            if (activeTab === "weeklyGraph") drawWeeklyChart();
           }, 1000);
         }
       })();
