@@ -334,7 +334,7 @@
 
       .controls {
         display: grid;
-        grid-template-columns: minmax(180px, 2fr) auto auto;
+        grid-template-columns: minmax(180px, 2fr) auto auto auto;
         gap: 0.8rem;
         align-items: stretch;
       }
@@ -561,9 +561,32 @@
       .chart-wrap {
         height: 100%;
         display: grid;
-        grid-template-rows: auto auto 1fr;
+        grid-template-rows: auto auto 1fr auto;
         gap: 0.55rem;
         padding: 0.8rem;
+      }
+
+      .chart-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.9rem;
+        padding: 0.2rem 0.3rem;
+      }
+
+      .chart-legend-item {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .chart-legend-swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        flex-shrink: 0;
       }
 
       .chart-subtitle {
@@ -703,7 +726,11 @@
         }
 
         .controls {
-          grid-template-columns: 1fr;
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .controls input {
+          grid-column: span 2;
         }
 
         .controls-head {
@@ -825,6 +852,7 @@
           <input id="projectInput" type="text" maxlength="60" placeholder="New project name" aria-label="Project name" />
           <button id="addProjectBtn">Add Project</button>
           <button id="timerBtn" class="primary">Start Timer</button>
+          <button id="resetDayBtn" class="danger" title="Remove all time tracked today and start fresh">Reset Today</button>
         </div>
       </section>
 
@@ -843,21 +871,23 @@
 
           <div class="view" id="projectGraphView">
             <div class="chart-wrap">
-              <div class="chart-title">Hours tracked per project</div>
-              <div class="chart-subtitle">Top projects by cumulative time, including the active timer.</div>
+              <div class="chart-title">Hours per project by time period</div>
+              <div class="chart-subtitle">Top projects stacked by when the time was earned: today, this week, this month, or older.</div>
               <div class="chart-surface">
-                <canvas id="projectCanvas" aria-label="Project totals bar chart"></canvas>
+                <canvas id="projectCanvas" aria-label="Project totals stacked bar chart"></canvas>
               </div>
+              <div class="chart-legend" id="projectLegend"></div>
             </div>
           </div>
 
           <div class="view" id="dailyGraphView">
             <div class="chart-wrap">
-              <div class="chart-title">Daily tracked time (last 14 days)</div>
-              <div class="chart-subtitle">Recent daily totals from completed sessions and anything currently running.</div>
+              <div class="chart-title">Daily tracked time by project (last 14 days)</div>
+              <div class="chart-subtitle">Each day stacked by project so you can see where your focus went.</div>
               <div class="chart-surface">
-                <canvas id="dailyCanvas" aria-label="Daily totals bar chart"></canvas>
+                <canvas id="dailyCanvas" aria-label="Daily totals stacked bar chart"></canvas>
               </div>
+              <div class="chart-legend" id="dailyLegend"></div>
             </div>
           </div>
 
@@ -913,11 +943,25 @@
           projectCanvas: document.getElementById("projectCanvas"),
           dailyCanvas: document.getElementById("dailyCanvas"),
           weeklyCanvas: document.getElementById("weeklyCanvas"),
+          projectLegend: document.getElementById("projectLegend"),
+          dailyLegend: document.getElementById("dailyLegend"),
+          resetDayBtn: document.getElementById("resetDayBtn"),
           startModal: document.getElementById("startModal"),
           startProjectSelect: document.getElementById("startProjectSelect"),
           cancelStartBtn: document.getElementById("cancelStartBtn"),
           confirmStartBtn: document.getElementById("confirmStartBtn"),
         };
+
+        const CHART_PALETTE = [
+          "#6c63ff",
+          "#38b2ac",
+          "#f6ad55",
+          "#fc8181",
+          "#68d391",
+          "#63b3ed",
+          "#d6bcfa",
+          "#f687b3",
+        ];
 
         let state = loadState();
         let activeTab = "table";
@@ -998,6 +1042,7 @@
 
         function bindEvents() {
           el.addProjectBtn.addEventListener("click", addProject);
+          el.resetDayBtn.addEventListener("click", resetToday);
           el.projectInput.addEventListener("keydown", (event) => {
             if (event.key === "Enter") {
               addProject();
@@ -1109,6 +1154,46 @@
           rollActiveTimerForward(now);
           commitSessionSlice(timer.projectId, timer.startMs, now);
           state.activeTimer = null;
+          persist();
+          render();
+        }
+
+        function resetToday() {
+          if (!confirm("Reset all time tracked today? This removes today\u2019s sessions and cannot be undone.")) return;
+
+          const todayStart = startOfLocalDayMs(Date.now());
+          const now = Date.now();
+
+          if (state.activeTimer) {
+            if (state.activeTimer.startMs >= todayStart) {
+              state.activeTimer = null;
+            } else {
+              state.activeTimer.startMs = now;
+            }
+          }
+
+          const newSessions = [];
+          for (const session of state.sessions) {
+            const sEnd = sessionEndMs(session);
+            const overlap = overlapDuration(session.startMs, sEnd, todayStart, Number.POSITIVE_INFINITY);
+
+            if (overlap === 0) {
+              newSessions.push(session);
+              continue;
+            }
+
+            const project = findProject(session.projectId);
+            if (project) {
+              project.totalMs = Math.max(0, project.totalMs - overlap);
+            }
+
+            if (session.startMs < todayStart) {
+              const newDuration = todayStart - session.startMs;
+              newSessions.push({ ...session, endMs: todayStart, durationMs: newDuration });
+            }
+          }
+
+          state.sessions = newSessions;
           persist();
           render();
         }
@@ -1303,24 +1388,13 @@
         }
 
         function drawProjectChart() {
-          const projects = [...state.projects]
-            .map((p) => ({ name: p.name, ms: effectiveProjectMs(p) }))
-            .filter((p) => p.ms > 0)
-            .sort((a, b) => b.ms - a.ms)
-            .slice(0, 8);
-
-          drawBarChart(el.projectCanvas, projects, {
-            labelFormatter: (item) => trimLabel(item.name, 18),
-            valueFormatter: (item) => `${(item.ms / 3600000).toFixed(1)}h`,
-          });
+          const { bars, legendItems } = aggregateProjectsStackedByTimeBucket();
+          drawStackedBarChart(el.projectCanvas, bars, el.projectLegend, legendItems);
         }
 
         function drawDailyChart() {
-          const series = aggregateLastDays(14);
-          drawBarChart(el.dailyCanvas, series, {
-            labelFormatter: (item) => item.label,
-            valueFormatter: (item) => `${(item.ms / 3600000).toFixed(1)}h`,
-          });
+          const { bars, legendItems } = aggregateLastDaysStackedByProject(14);
+          drawStackedBarChart(el.dailyCanvas, bars, el.dailyLegend, legendItems);
         }
 
         function drawWeeklyChart() {
@@ -1387,6 +1461,241 @@
           });
 
           return Array.from(bucket.values());
+        }
+
+        function getTopProjects(maxCount) {
+          return [...state.projects]
+            .map((p) => ({ project: p, ms: effectiveProjectMs(p) }))
+            .filter((p) => p.ms > 0)
+            .sort((a, b) => b.ms - a.ms)
+            .slice(0, maxCount)
+            .map((p) => p.project);
+        }
+
+        function aggregateLastDaysStackedByProject(days) {
+          const today = startOfLocalDay(new Date());
+          const topProjects = getTopProjects(8);
+          const projectIdSet = new Set(topProjects.map((p) => p.id));
+
+          const dayBuckets = [];
+          for (let i = days - 1; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const key = dayKey(d);
+            dayBuckets.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, key, totalMs: 0, byProject: new Map() });
+          }
+          const dayBucketMap = new Map(dayBuckets.map((b) => [b.key, b]));
+
+          for (const session of state.sessions) {
+            if (!projectIdSet.has(session.projectId)) continue;
+            splitRangeByLocalDay(session.startMs, sessionEndMs(session), (sliceStart, sliceEnd) => {
+              const bucket = dayBucketMap.get(dayKey(new Date(sliceStart)));
+              if (!bucket) return;
+              const ms = sliceEnd - sliceStart;
+              bucket.totalMs += ms;
+              bucket.byProject.set(session.projectId, (bucket.byProject.get(session.projectId) || 0) + ms);
+            });
+          }
+
+          if (state.activeTimer && projectIdSet.has(state.activeTimer.projectId)) {
+            splitRangeByLocalDay(state.activeTimer.startMs, Date.now(), (sliceStart, sliceEnd) => {
+              const bucket = dayBucketMap.get(dayKey(new Date(sliceStart)));
+              if (!bucket) return;
+              const ms = sliceEnd - sliceStart;
+              bucket.totalMs += ms;
+              bucket.byProject.set(state.activeTimer.projectId, (bucket.byProject.get(state.activeTimer.projectId) || 0) + ms);
+            });
+          }
+
+          return {
+            bars: dayBuckets.map((bucket) => ({
+              label: bucket.label,
+              totalMs: bucket.totalMs,
+              segments: topProjects
+                .map((p, i) => ({ label: p.name, ms: bucket.byProject.get(p.id) || 0, colorIndex: i }))
+                .filter((s) => s.ms > 0),
+            })),
+            legendItems: topProjects.map((p, i) => ({ label: p.name, colorIndex: i })),
+          };
+        }
+
+        function startOfLocalMonth(date) {
+          const value = startOfLocalDay(date);
+          value.setDate(1);
+          return value;
+        }
+
+        function aggregateProjectsStackedByTimeBucket() {
+          const now = Date.now();
+          const todayStart = startOfLocalDayMs(now);
+          const weekStart = startOfLocalWeek(new Date()).getTime();
+          const monthStart = startOfLocalMonth(new Date()).getTime();
+
+          const timeBuckets = [
+            { label: "Today", from: todayStart, to: Infinity, colorIndex: 0 },
+            { label: "This week", from: weekStart, to: todayStart, colorIndex: 1 },
+            { label: "This month", from: monthStart, to: weekStart, colorIndex: 2 },
+            { label: "Older", from: 0, to: monthStart, colorIndex: 3 },
+          ];
+
+          const topProjects = getTopProjects(8);
+
+          return {
+            bars: topProjects
+              .map((project) => {
+                const byBucket = timeBuckets.map((b) => ({ ...b, ms: 0 }));
+
+                for (const session of state.sessions) {
+                  if (session.projectId !== project.id) continue;
+                  const sEnd = sessionEndMs(session);
+                  byBucket.forEach((bucket) => {
+                    const rangeEnd = bucket.to === Infinity ? now : bucket.to;
+                    bucket.ms += overlapDuration(session.startMs, sEnd, bucket.from, rangeEnd);
+                  });
+                }
+
+                if (state.activeTimer && state.activeTimer.projectId === project.id) {
+                  byBucket.forEach((bucket) => {
+                    const rangeEnd = bucket.to === Infinity ? now : bucket.to;
+                    bucket.ms += overlapDuration(state.activeTimer.startMs, now, bucket.from, rangeEnd);
+                  });
+                }
+
+                const totalMs = byBucket.reduce((sum, b) => sum + b.ms, 0);
+                return {
+                  label: trimLabel(project.name, 14),
+                  totalMs,
+                  segments: byBucket.filter((b) => b.ms > 0).map((b) => ({ label: b.label, ms: b.ms, colorIndex: b.colorIndex })),
+                };
+              })
+              .filter((b) => b.totalMs > 0),
+            legendItems: timeBuckets.map((b) => ({ label: b.label, colorIndex: b.colorIndex })),
+          };
+        }
+
+        function roundRectPartial(ctx, x, y, w, h, tlr, trr, brr, blr) {
+          const minDim = Math.min(w / 2, h / 2);
+          const tl = Math.min(tlr, minDim);
+          const tr = Math.min(trr, minDim);
+          const br = Math.min(brr, minDim);
+          const bl = Math.min(blr, minDim);
+          ctx.beginPath();
+          ctx.moveTo(x + tl, y);
+          ctx.lineTo(x + w - tr, y);
+          if (tr > 0) ctx.arcTo(x + w, y, x + w, y + tr, tr);
+          else ctx.lineTo(x + w, y);
+          ctx.lineTo(x + w, y + h - br);
+          if (br > 0) ctx.arcTo(x + w, y + h, x + w - br, y + h, br);
+          else ctx.lineTo(x + w, y + h);
+          ctx.lineTo(x + bl, y + h);
+          if (bl > 0) ctx.arcTo(x, y + h, x, y + h - bl, bl);
+          else ctx.lineTo(x, y + h);
+          ctx.lineTo(x, y + tl);
+          if (tl > 0) ctx.arcTo(x, y, x + tl, y, tl);
+          else ctx.lineTo(x, y);
+          ctx.closePath();
+        }
+
+        function drawStackedBarChart(canvas, data, legendEl, legendItems) {
+          const ctx = canvas.getContext("2d");
+          const dpr = window.devicePixelRatio || 1;
+          const w = canvas.clientWidth;
+          const h = canvas.clientHeight;
+
+          if (!w || !h) return;
+
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+
+          const hasData = data.some((d) => d.totalMs > 0);
+          if (!data.length || !hasData) {
+            ctx.fillStyle = getCssVar("--muted");
+            ctx.font = `600 14px ${getCssVar("--font-body")}`;
+            ctx.textAlign = "center";
+            ctx.fillText("No time data yet", w / 2, h / 2);
+            if (legendEl) legendEl.innerHTML = "";
+            return;
+          }
+
+          const maxMs = Math.max(1, ...data.map((d) => d.totalMs));
+          const leftPad = 22;
+          const rightPad = 14;
+          const topPad = 16;
+          const bottomPad = 34;
+          const chartW = Math.max(1, w - leftPad - rightPad);
+          const chartH = Math.max(1, h - topPad - bottomPad);
+          const barW = chartW / data.length;
+
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(107, 114, 128, 0.14)";
+          ctx.beginPath();
+          ctx.moveTo(leftPad, topPad + chartH + 0.5);
+          ctx.lineTo(leftPad + chartW, topPad + chartH + 0.5);
+          ctx.stroke();
+
+          data.forEach((item, i) => {
+            const totalH = Math.max(item.totalMs > 0 ? 10 : 0, (item.totalMs / maxMs) * (chartH - 10));
+            const x = leftPad + i * barW + barW * 0.18;
+            const width = barW * 0.64;
+            const barBottom = topPad + chartH;
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+            roundRect(ctx, x, topPad + 10, width, chartH - 10, Math.min(14, width / 2));
+            ctx.fill();
+
+            ctx.fillStyle = getCssVar("--muted");
+            ctx.font = `600 11px ${getCssVar("--font-body")}`;
+            ctx.textAlign = "center";
+            ctx.fillText(item.label, x + width / 2, topPad + chartH + 14);
+
+            if (!item.totalMs) return;
+
+            const segments = [...item.segments].sort((a, b) => a.colorIndex - b.colorIndex);
+            let currentBottom = barBottom;
+
+            segments.forEach((segment, j) => {
+              const segH = Math.max(1, (segment.ms / maxMs) * (chartH - 10));
+              const segTop = currentBottom - segH;
+              const r = Math.min(4, width / 2, segH / 2);
+              const isFirst = j === 0;
+              const isLast = j === segments.length - 1;
+
+              ctx.fillStyle = CHART_PALETTE[segment.colorIndex % CHART_PALETTE.length];
+
+              if (isFirst && isLast) {
+                roundRect(ctx, x, segTop, width, segH, r);
+              } else if (isFirst) {
+                roundRectPartial(ctx, x, segTop, width, segH, 0, 0, r, r);
+              } else if (isLast) {
+                roundRectPartial(ctx, x, segTop, width, segH, r, r, 0, 0);
+              } else {
+                ctx.beginPath();
+                ctx.rect(x, segTop, width, segH);
+              }
+              ctx.fill();
+              currentBottom = segTop;
+            });
+
+            if (data.length <= 7 || i % 2 === 0) {
+              ctx.fillStyle = getCssVar("--text");
+              ctx.font = `700 11px ${getCssVar("--font-body")}`;
+              const barTop = barBottom - totalH;
+              ctx.fillText(`${(item.totalMs / 3600000).toFixed(1)}h`, x + width / 2, Math.max(10, barTop - 4));
+            }
+          });
+
+          if (legendEl) {
+            const usedColorIndexes = new Set(data.flatMap((d) => d.segments.map((s) => s.colorIndex)));
+            legendEl.innerHTML = legendItems
+              .filter((item) => usedColorIndexes.has(item.colorIndex))
+              .map(
+                (item) =>
+                  `<div class="chart-legend-item"><span class="chart-legend-swatch" style="background:${CHART_PALETTE[item.colorIndex % CHART_PALETTE.length]}"></span><span>${escapeHtml(trimLabel(item.label, 20))}</span></div>`
+              )
+              .join("");
+          }
         }
 
         function drawBarChart(canvas, data, cfg) {
