@@ -566,6 +566,48 @@
         padding: 0.8rem;
       }
 
+      .chart-tooltip {
+        position: fixed;
+        pointer-events: none;
+        z-index: 200;
+        background: var(--surface);
+        box-shadow: var(--shadow-extruded);
+        border-radius: var(--radius-small);
+        padding: 0.55rem 0.8rem;
+        font-size: 0.88rem;
+        color: var(--text);
+        display: none;
+        white-space: nowrap;
+        min-width: 110px;
+      }
+
+      .chart-tooltip.visible {
+        display: block;
+      }
+
+      .chart-tooltip-title {
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 0.3rem;
+      }
+
+      .chart-tooltip-row {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-weight: 600;
+      }
+
+      .chart-tooltip-swatch {
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        flex-shrink: 0;
+      }
+
       .chart-legend {
         display: flex;
         flex-wrap: wrap;
@@ -904,6 +946,8 @@
       </section>
     </main>
 
+    <div class="chart-tooltip" id="chartTooltip" aria-hidden="true"></div>
+
     <div class="modal" id="startModal" role="dialog" aria-modal="true" aria-labelledby="startTitle">
       <div class="modal-card">
         <div class="modal-title" id="startTitle">Select a project</div>
@@ -946,11 +990,14 @@
           projectLegend: document.getElementById("projectLegend"),
           dailyLegend: document.getElementById("dailyLegend"),
           resetDayBtn: document.getElementById("resetDayBtn"),
+          chartTooltip: document.getElementById("chartTooltip"),
           startModal: document.getElementById("startModal"),
           startProjectSelect: document.getElementById("startProjectSelect"),
           cancelStartBtn: document.getElementById("cancelStartBtn"),
           confirmStartBtn: document.getElementById("confirmStartBtn"),
         };
+
+        const chartHitZones = new WeakMap();
 
         const CHART_PALETTE = [
           "#6c63ff",
@@ -1081,6 +1128,10 @@
             if (activeTab === "dailyGraph") drawDailyChart();
             if (activeTab === "weeklyGraph") drawWeeklyChart();
           });
+
+          bindCanvasTooltip(el.projectCanvas);
+          bindCanvasTooltip(el.dailyCanvas);
+          bindCanvasTooltip(el.weeklyCanvas);
         }
 
         function addProject() {
@@ -1635,6 +1686,8 @@
           ctx.lineTo(leftPad + chartW, topPad + chartH + 0.5);
           ctx.stroke();
 
+          const hitZones = [];
+
           data.forEach((item, i) => {
             const totalH = Math.max(item.totalMs > 0 ? 10 : 0, (item.totalMs / maxMs) * (chartH - 10));
             const x = leftPad + i * barW + barW * 0.18;
@@ -1651,6 +1704,9 @@
             ctx.fillText(item.label, x + width / 2, topPad + chartH + 14);
 
             if (!item.totalMs) return;
+
+            // Push total zone first so segment zones take priority via findLast
+            hitZones.push({ type: "total", barLabel: item.label, totalMs: item.totalMs, x, y: topPad + 10, w: width, h: chartH - 10 });
 
             const segments = [...item.segments].sort((a, b) => a.colorIndex - b.colorIndex);
             let currentBottom = barBottom;
@@ -1675,6 +1731,9 @@
                 ctx.rect(x, segTop, width, segH);
               }
               ctx.fill();
+
+              hitZones.push({ type: "segment", barLabel: item.label, segLabel: segment.label, ms: segment.ms, colorIndex: segment.colorIndex, x, y: segTop, w: width, h: segH });
+
               currentBottom = segTop;
             });
 
@@ -1685,6 +1744,8 @@
               ctx.fillText(`${(item.totalMs / 3600000).toFixed(1)}h`, x + width / 2, Math.max(10, barTop - 4));
             }
           });
+
+          chartHitZones.set(canvas, hitZones);
 
           if (legendEl) {
             const usedColorIndexes = new Set(data.flatMap((d) => d.segments.map((s) => s.colorIndex)));
@@ -1739,6 +1800,8 @@
           barGradient.addColorStop(0, getCssVar("--accent-light"));
           barGradient.addColorStop(1, getCssVar("--accent"));
 
+          const hitZones = [];
+
           data.forEach((item, i) => {
             const valueH = Math.max(10, (item.ms / maxMs) * (chartH - 10));
             const x = leftPad + i * barW + barW * 0.18;
@@ -1763,7 +1826,11 @@
               ctx.font = `700 11px ${getCssVar("--font-body")}`;
               ctx.fillText(cfg.valueFormatter(item), x + width / 2, Math.max(10, y - 4));
             }
+
+            hitZones.push({ type: "bar", barLabel: cfg.labelFormatter(item), totalMs: item.ms, x, y: topPad + 10, w: width, h: chartH - 10 });
           });
+
+          chartHitZones.set(canvas, hitZones);
         }
 
         function roundRect(ctx, x, y, w, h, r) {
@@ -1893,6 +1960,64 @@
             totalMs += overlapDuration(startMs, endMs, weekStart, Number.POSITIVE_INFINITY);
           });
           return totalMs;
+        }
+
+        function formatHours(ms) {
+          const totalSec = Math.floor(ms / 1000);
+          const h = Math.floor(totalSec / 3600);
+          const m = Math.floor((totalSec % 3600) / 60);
+          const s = totalSec % 60;
+          if (h > 0 && m > 0) return `${h}h ${m}m`;
+          if (h > 0) return `${h}h`;
+          if (m > 0) return `${m}m ${s}s`;
+          return `${s}s`;
+        }
+
+        function showTooltip(event, hit) {
+          const tooltip = el.chartTooltip;
+          let html = `<div class="chart-tooltip-title">${escapeHtml(hit.barLabel)}</div>`;
+
+          if (hit.type === "segment") {
+            const color = CHART_PALETTE[hit.colorIndex % CHART_PALETTE.length];
+            html += `<div class="chart-tooltip-row"><span class="chart-tooltip-swatch" style="background:${color}"></span><span>${escapeHtml(hit.segLabel)}: <strong>${formatHours(hit.ms)}</strong></span></div>`;
+          } else {
+            html += `<div class="chart-tooltip-row"><strong>${formatHours(hit.totalMs)}</strong></div>`;
+          }
+
+          tooltip.innerHTML = html;
+          tooltip.classList.add("visible");
+
+          const offset = 14;
+          const tw = tooltip.offsetWidth;
+          const th = tooltip.offsetHeight;
+          const left = Math.min(event.clientX + offset, window.innerWidth - tw - 8);
+          const top = Math.min(event.clientY + offset, window.innerHeight - th - 8);
+          tooltip.style.left = `${left}px`;
+          tooltip.style.top = `${top}px`;
+        }
+
+        function hideTooltip() {
+          el.chartTooltip.classList.remove("visible");
+        }
+
+        function bindCanvasTooltip(canvas) {
+          canvas.addEventListener("mousemove", (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = event.clientX - rect.left;
+            const my = event.clientY - rect.top;
+            const zones = chartHitZones.get(canvas) || [];
+            let hit = null;
+            for (let i = zones.length - 1; i >= 0; i--) {
+              const z = zones[i];
+              if (mx >= z.x && mx <= z.x + z.w && my >= z.y && my <= z.y + z.h) {
+                hit = z;
+                break;
+              }
+            }
+            if (hit) showTooltip(event, hit);
+            else hideTooltip();
+          });
+          canvas.addEventListener("mouseleave", hideTooltip);
         }
 
         function trimLabel(value, max) {
